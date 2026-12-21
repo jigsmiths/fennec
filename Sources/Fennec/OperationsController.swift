@@ -124,6 +124,42 @@ final class OperationsController {
         return choice
     }
 
+    func compress(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        let what = urls.count == 1 ? "“\(urls[0].lastPathComponent)”" : "\(urls.count) items"
+        let runner = runner
+        runJob(title: "Compressing \(what)", undoName: "Compress") { job in
+            try await runner.compress(urls, progress: { job.update($0) }, isCancelled: { job.isCancelled })
+        }
+    }
+
+    func expand(_ archives: [URL]) {
+        guard !archives.isEmpty else { return }
+        let what = archives.count == 1 ? "“\(archives[0].lastPathComponent)”" : "\(archives.count) archives"
+        let runner = runner
+        runJob(title: "Expanding \(what)", undoName: "Expand") { job in
+            try await runner.expand(archives, progress: { job.update($0) }, isCancelled: { job.isCancelled })
+        }
+    }
+
+    private func runJob(
+        title: String, undoName: String, _ work: @escaping @Sendable (Job) async throws -> TransferResult
+    ) {
+        let job = Job(title: title)
+        showIfSlow(job)
+        Task {
+            do {
+                let result = try await work(job)
+                registerUndo(result.steps, name: undoName)
+                onPlaced?(result.placed)
+            } catch FileOperationError.cancelled {
+            } catch {
+                showError(error)
+            }
+            finish(job)
+        }
+    }
+
     func trash(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
         let runner = runner

@@ -47,6 +47,8 @@ public enum FileOperationError: Error, Equatable, LocalizedError {
     case alreadyExists(String)
     case intoItself(String)
     case verificationFailed(String)
+    case cannotCompress(String, reason: String)
+    case cannotExpand(String, reason: String)
     case cancelled
 
     public var errorDescription: String? {
@@ -55,6 +57,8 @@ public enum FileOperationError: Error, Equatable, LocalizedError {
         case .alreadyExists(let name): "An item named “\(name)” already exists here."
         case .intoItself(let name): "“\(name)” can't be moved or copied into itself."
         case .verificationFailed(let name): "The copy of “\(name)” didn't match the original, so the original was kept."
+        case .cannotCompress(let name, let reason): "“\(name)” couldn't be created. \(reason)"
+        case .cannotExpand(let name, let reason): "“\(name)” couldn't be expanded. \(reason)"
         case .cancelled: "The operation was cancelled."
         }
     }

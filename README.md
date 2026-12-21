@@ -6,6 +6,7 @@ Fennec is a fast file browser for macOS that you can drive from the keyboard.
 - List and grid views, a preview pane, and Quick Look.
 - Fuzzy file search with Cmd+F.
 - Move to Trash with Put Back, including iCloud items.
+- Compress to zip, and open a zip or tar archive to expand it.
 
 Press Cmd+/ to see every keyboard shortcut.
 

@@ -38,8 +38,12 @@ enum FolderContextMenu {
         if entries.contains(where: \.isDirectory) {
             menu.addItem(item("Recalculate Folder Stats", #selector(MainWindowController.recalculateFolderStats(_:))))
         }
+        menu.addItem(item("Rename", #selector(MainWindowController.renameSelection(_:))))
+        menu.addItem(item("Compress", #selector(MainWindowController.compress(_:))))
+        if entries.allSatisfy({ ArchiveFormat(url: $0.url) != nil }) {
+            menu.addItem(item("Expand", #selector(MainWindowController.expandArchives(_:))))
+        }
         add(to: menu, [
-            item("Rename", #selector(MainWindowController.renameSelection(_:))),
             .separator(),
             item("Copy", #selector(MainWindowController.copy(_:))),
             item("Cut", #selector(MainWindowController.cut(_:))),

@@ -68,8 +68,8 @@ struct SortingTests {
 
     @Test func foldersSortByTheirTotalsAndUnknownSizesComeFirst() {
         var big = folder("Big"), small = folder("Small")
-        big.folderStats = FolderStats(bytes: 900, calculated: Date())
-        small.folderStats = FolderStats(bytes: 5, calculated: Date())
+        big.folderStats = FolderStats(logicalBytes: 900, calculated: Date())
+        small.folderStats = FolderStats(logicalBytes: 5, calculated: Date())
         let entries = [big, folder("Unknown"), small, file("a", size: 1000)]
 
         let names = Sorting.sorted(entries, by: SortOrder(key: .size, ascending: true)).map(\.name)

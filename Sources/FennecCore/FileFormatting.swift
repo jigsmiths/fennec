@@ -16,11 +16,10 @@ public enum FileFormatting {
         entry.displaySize.map(bytes) ?? ""
     }
 
-    /// The Size column's tooltip for a folder, e.g. "1,204 files in 37 folders / 52 MB on disk / Calculated 2 hours ago".
     public static func folderStatsDetail(_ stats: FolderStats, now: Date = Date()) -> String {
         var lines = [
             "\(count(stats.files, "file")) in \(count(stats.subfolders, "folder"))",
-            "\(bytes(stats.allocated)) on disk",
+            "\(bytes(stats.allocatedBytes)) on disk",
         ]
         if stats.incomplete { lines.append("Some folders inside couldn't be read") }
         let calculated = relativeFormatter.withLock { $0.localizedString(for: stats.calculated, relativeTo: now) }

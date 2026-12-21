@@ -7,7 +7,6 @@ enum KeyCode {
     static let enter: UInt16 = 76
 }
 
-/// Unmodified keys the file list and grid handle themselves, and their rows in the shortcuts panel.
 enum FolderKey: CaseIterable {
     case rename, quickLook, switchPane
 

@@ -53,7 +53,7 @@ struct FileInfoTests {
         try dir.folder("Sub")
         try dir.file("Sub/b.txt", bytes: 20)
 
-        let totals = try #require(FileInfo.folderTotals(dir.url))
+        let totals = try FileInfo.folderTotals(dir.url)
 
         #expect(totals.bytes == 35)
         #expect(totals.items == 4)
@@ -62,7 +62,7 @@ struct FileInfoTests {
     @Test func folderTotalsStopWhenCancelled() throws {
         let dir = try TempDir()
         try dir.file("a.txt")
-        #expect(FileInfo.folderTotals(dir.url, isCancelled: { true }) == nil)
+        #expect(throws: CancellationError.self) { try FileInfo.folderTotals(dir.url, isCancelled: { true }) }
     }
 
     @Test func loadReadsDatesAndPermissions() throws {

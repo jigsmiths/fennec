@@ -42,7 +42,9 @@ private func waitUntil(timeout: Duration = .seconds(5), _ condition: () -> Bool)
         let sub = dir.url.appending(path: "sub")
         try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
         var reported: [String] = []
-        let watcher = TreeWatcher(url: dir.url) { folders, _ in reported += folders }
+        let watcher = TreeWatcher(url: dir.url) { change in
+            if case .folders(let folders) = change { reported += folders }
+        }
         try Data().write(to: sub.appending(path: "a.txt"))
         #expect(try await waitUntil { reported.contains("sub") })
         withExtendedLifetime(watcher) {}
@@ -51,7 +53,7 @@ private func waitUntil(timeout: Duration = .seconds(5), _ condition: () -> Bool)
     @Test func staysQuietAfterBeingReleased() async throws {
         let dir = try TempDir()
         var calls = 0
-        var watcher: TreeWatcher? = TreeWatcher(url: dir.url) { _, _ in calls += 1 }
+        var watcher: TreeWatcher? = TreeWatcher(url: dir.url) { _ in calls += 1 }
         _ = watcher
         watcher = nil
         try Data().write(to: dir.url.appending(path: "a.txt"))

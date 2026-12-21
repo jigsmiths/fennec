@@ -12,7 +12,6 @@ final class BulkReader {
         let name: String
         let isDirectory: Bool
         let isHidden: Bool
-        /// Nil unless the reader was created with `details`.
         let details: Details?
     }
 
@@ -55,9 +54,7 @@ final class BulkReader {
         }
     }
 
-    /// Attributes come back in bit order within each group (common, then directory, then file). Even with
-    /// FSOPT_PACK_INVAL_ATTRS, directory attributes are left out for files and file attributes for folders,
-    /// so the returned set says which are there.
+    /// Even with FSOPT_PACK_INVAL_ATTRS, directory attributes are left out for files and file ones for folders.
     private func parse(_ record: UnsafeMutableRawPointer) -> Entry {
         let returned = (record + MemoryLayout<UInt32>.size).loadUnaligned(as: attribute_set_t.self)
         var field = record + MemoryLayout<UInt32>.size + MemoryLayout<attribute_set_t>.size

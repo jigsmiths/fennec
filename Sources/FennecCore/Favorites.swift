@@ -1,6 +1,5 @@
 import Foundation
 
-/// The folders pinned to the sidebar, in the order the user arranged them.
 public struct Favorites: Codable, Equatable, Sendable {
     public private(set) var paths: [String]
 
@@ -26,7 +25,6 @@ public struct Favorites: Codable, Equatable, Sendable {
         paths.removeAll { $0 == Self.normalized(path) }
     }
 
-    /// Moves a pinned folder before `before`, or to the end when nil.
     public mutating func move(_ path: String, before: String?) {
         let path = Self.normalized(path)
         guard paths.contains(path), path != before.map(Self.normalized) else { return }
@@ -44,7 +42,6 @@ public enum FavoritesStore {
         URL.applicationSupportDirectory.appending(path: "Fennec/favorites.json")
     }
 
-    /// The saved favorites, or none when the file is missing or unreadable.
     public static func load(from url: URL) -> Favorites {
         guard let data = try? Data(contentsOf: url),
               let favorites = try? JSONDecoder().decode(Favorites.self, from: data) else { return Favorites() }

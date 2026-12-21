@@ -166,7 +166,6 @@ final class GridViewController: NSViewController, FolderContentView, NSCollectio
         return view.convert(frame, from: collectionView)
     }
 
-    /// Like Finder: right-clicking an unselected tile selects just it, and empty space clears the selection.
     /// Setting the selection in code doesn't call the delegate, so report the change here.
     private func contextMenu(at indexPath: IndexPath?) -> NSMenu? {
         focus()

@@ -1,9 +1,6 @@
 import Foundation
 import SQLite3
 
-/// Folder stats from earlier walks, cached in SQLite as a tree: each row is one folder name under its parent's row,
-/// which takes far less space than a full path per row. Row 0 is "/" and is its own parent.
-/// It's only a cache, so a file with another schema version, or one that won't open, is deleted and started over.
 public actor FolderStatsStore {
     public static var defaultURL: URL {
         URL.cachesDirectory.appending(path: "dev.bvdwalt.fennec/folder-stats.sqlite")
@@ -35,16 +32,17 @@ public actor FolderStatsStore {
         static let statsColumns = "bytes, allocated, files, subfolders, newest, calculated, duration_ms, incomplete"
 
         static func statsValues(_ stats: FolderStats) -> [Int64?] {
-            [stats.bytes, stats.allocated, stats.files, stats.subfolders,
-             stats.newest.map { Int64($0.timeIntervalSince1970) }, Int64(stats.calculated.timeIntervalSince1970),
-             stats.durationMilliseconds, stats.incomplete ? 1 : 0]
+            [stats.logicalBytes, stats.allocatedBytes, stats.files, stats.subfolders,
+             stats.newestModification.map { Int64($0.timeIntervalSince1970) },
+             Int64(stats.calculated.timeIntervalSince1970), stats.durationMilliseconds, stats.incomplete ? 1 : 0]
         }
 
         static func stats(from row: Row, at offset: Int32) -> FolderStats {
             FolderStats(
-                bytes: row.int64(offset), allocated: row.int64(offset + 1), files: row.int64(offset + 2),
+                logicalBytes: row.int64(offset), allocatedBytes: row.int64(offset + 1), files: row.int64(offset + 2),
                 subfolders: row.int64(offset + 3),
-                newest: row.isNull(offset + 4) ? nil : Date(timeIntervalSince1970: Double(row.int64(offset + 4))),
+                newestModification: row.isNull(offset + 4)
+                    ? nil : Date(timeIntervalSince1970: Double(row.int64(offset + 4))),
                 calculated: Date(timeIntervalSince1970: Double(row.int64(offset + 5))),
                 durationMilliseconds: row.int64(offset + 6), incomplete: row.int64(offset + 7) != 0)
         }
@@ -73,6 +71,7 @@ public actor FolderStatsStore {
     public init(url: URL = FolderStatsStore.defaultURL) throws {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // It's only a cache, so a file with another schema version, or one that won't open, is deleted.
         do {
             db = try Self.open(url)
         } catch {
@@ -109,21 +108,18 @@ public actor FolderStatsStore {
         return try db.query(SQL.stats, [id]) { SQL.stats(from: $0, at: 0) }.first
     }
 
-    /// Stats for the folders directly inside `folder` that have any, keyed by `normalized(name)`.
     public func childStats(of folder: URL) throws -> [String: FolderStats] {
         guard let id = try find(Self.components(folder)) else { return [:] }
         let rows = try db.query(SQL.childStats, [id]) { ($0.text(0), SQL.stats(from: $0, at: 1)) }
         return Dictionary(rows, uniquingKeysWith: { first, _ in first })
     }
 
-    /// Folders whose stats were calculated longest ago, oldest first.
     public func stalest(limit: Int) throws -> [URL] {
         let ids = try db.query(SQL.stalest, [Int64(limit)]) { $0.int64(0) }
         return try ids.map(path(of:))
     }
 
-    /// Replaces everything stored under the walk's root with the walk's folders.
-    public func save(_ walk: FolderWalk, at root: URL) throws {
+    public func replaceSubtree(_ walk: FolderWalk, at root: URL) throws {
         guard let first = walk.folders.first else { return }
         try db.transaction {
             let rootID = try ensure(Self.components(root))
@@ -132,7 +128,7 @@ public actor FolderStatsStore {
             var ids = [rootID]
             ids.reserveCapacity(walk.folders.count)
             for folder in walk.folders.dropFirst() {
-                let parent = ids[folder.parent]
+                let parent = folder.parent.map { ids[$0] } ?? rootID
                 try db.run(
                     SQL.insertFolder, [parent] + SQL.statsValues(folder.stats), thenText: Self.normalized(folder.name))
                 ids.append(db.lastInsertedID)

@@ -1,4 +1,3 @@
-/// Turns a menu key equivalent into the label macOS shows for it, like "⇧⌘C".
 public enum ShortcutLabel {
     /// Raw values follow the order macOS shows modifiers in.
     public enum Modifier: Int, CaseIterable, Comparable, Sendable {

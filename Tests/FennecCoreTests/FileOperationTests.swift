@@ -92,7 +92,7 @@ struct TransferTests {
     }
 
     @Test(arguments: [false, true])
-    func moveRemovesSource(forceCopy: Bool) async throws {
+    func moveRemovesSource(copyThenDelete: Bool) async throws {
         let root = try TempDir()
         let file = root.url.appendingPathComponent("src/a.txt")
         try write("one", to: file)
@@ -100,7 +100,7 @@ struct TransferTests {
         try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
 
         _ = try await makeRunner(root).transfer(
-            [file], to: dest, mode: .move, forceCopy: forceCopy, onConflict: neverCalled)
+            [file], to: dest, mode: .move, copyThenDelete: copyThenDelete, onConflict: neverCalled)
 
         #expect(!exists(file))
         #expect(try read(dest.appendingPathComponent("a.txt")) == "one")
@@ -148,7 +148,7 @@ struct TransferTests {
             mode: .move,
             onConflict: { conflict in
                 seen.increment()
-                return conflict.isFolder ? .merge : .skip
+                return conflict.bothAreFolders ? .merge : .skip
             })
 
         #expect(seen.value == 2)
@@ -182,7 +182,7 @@ struct TransferTests {
         let last = LastProgress()
 
         _ = try await makeRunner(root).transfer(
-            [file], to: dest, mode: .copy, forceCopy: true, onConflict: neverCalled,
+            [file], to: dest, mode: .copy, copyThenDelete: true, onConflict: neverCalled,
             progress: { last.set($0) })
 
         #expect(last.value?.totalBytes == 1_000_000)
@@ -305,10 +305,13 @@ struct TrashRenameUndoTests {
         for bad in ["", "  ", "x/y", ".", "..", "b.txt"] {
             #expect(throws: FileOperationError.self, "name \(bad)") { try runner.rename(file, to: bad) }
         }
-        let renamed = try runner.rename(file, to: "c.txt")
-        #expect(renamed.url.lastPathComponent == "c.txt")
-        #expect(renamed.step == .moved(from: file, to: renamed.url))
-        #expect(try read(renamed.url) == "one")
+        guard case .renamed(let renamed, let step) = try runner.rename(file, to: "c.txt") else {
+            Issue.record("expected a rename")
+            return
+        }
+        #expect(renamed.lastPathComponent == "c.txt")
+        #expect(step == .moved(from: file, to: renamed))
+        #expect(try read(renamed) == "one")
     }
 
     @Test func caseOnlyRenameIsAllowed() throws {
@@ -316,9 +319,12 @@ struct TrashRenameUndoTests {
         let file = root.url.appendingPathComponent("readme.md")
         try write("one", to: file)
 
-        let renamed = try makeRunner(root).rename(file, to: "README.md")
+        guard case .renamed(let renamed, _) = try makeRunner(root).rename(file, to: "README.md") else {
+            Issue.record("expected a rename")
+            return
+        }
 
-        #expect(renamed.url.lastPathComponent == "README.md")
+        #expect(renamed.lastPathComponent == "README.md")
         let names = try FileManager.default.contentsOfDirectory(atPath: root.url.path)
         #expect(names.contains("README.md"))
     }

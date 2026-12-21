@@ -150,8 +150,7 @@ final class FileListViewController: NSViewController, FolderContentView, NSTable
         for (column, width) in fitted where column.width < width { column.width = width }
     }
 
-    /// Widest sizes per unit, so the Size column doesn't resize as sizes change within a unit.
-    private static let sizeSamples: [Int64] = [999, 999_000, 999_500_000, 999_500_000_000]
+    private static let widestSizePerUnit: [Int64] = [999, 999_000, 999_500_000, 999_500_000_000]
     private static let sortIndicatorWidth: CGFloat = 16
 
     private func fittedWidth(of index: Int) -> CGFloat {
@@ -167,7 +166,7 @@ final class FileListViewController: NSViewController, FolderContentView, NSTable
             font = FileNameCell.font
         case .size:
             texts = rows.contains { $0.displaySize != nil }
-                ? Set(Self.sizeSamples.map(FileFormatting.bytes)) : []
+                ? Set(Self.widestSizePerUnit.map(FileFormatting.bytes)) : []
         case .modified:
             var byMinute: [Int: Date] = [:]
             for row in rows { if let date = row.modified { byMinute[Int(date.timeIntervalSince1970 / 60)] = date } }

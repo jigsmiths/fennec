@@ -1,7 +1,6 @@
 import CoreServices
 import Foundation
 
-/// Calls `onChange` on the main thread when the watched folder's own contents change.
 public final class DirectoryWatcher {
     private let stream: FSEventStreamRef?
 

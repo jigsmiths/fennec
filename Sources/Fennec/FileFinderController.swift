@@ -268,7 +268,7 @@ extension FileFinderController: NSTableViewDataSource, NSTableViewDelegate {
         let cell = tableView.makeView(withIdentifier: id, owner: nil) as? FinderCell ?? FinderCell(identifier: id)
         let (item, match) = results[row]
         let path = (item.relativePath as NSString).substring(from: skip)
-        cell.show(path: path, positions: match.positions.map { $0 - skip }, icon: icon(for: item))
+        cell.show(path: path, positions: match.utf16Offsets.map { $0 - skip }, icon: icon(for: item))
         return cell
     }
 

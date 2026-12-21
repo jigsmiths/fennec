@@ -17,17 +17,13 @@ public struct PaneState: Codable, Equatable, Sendable {
     }
 }
 
-/// What a window shows: one or two panes side by side, and the window-wide settings.
 public struct WindowState: Codable, Equatable, Sendable {
     public static let ratioRange = 0.1...0.9
 
     public var frame: CGRect?
-    /// One pane, or two when split.
     public var panes: [PaneState]
     public var activePane: Int
-    /// The folder the second pane showed before the split was closed.
     public var otherFolder: String?
-    /// The left pane's share of the width.
     public var splitRatio: Double
     public var previewVisible: Bool
     public var showHidden: Bool
@@ -45,7 +41,6 @@ public struct WindowState: Codable, Equatable, Sendable {
         self.showHidden = showHidden
     }
 
-    /// The folder a newly opened second pane shows: where it was last, or else where the active pane is.
     public static func secondPaneFolder(remembered: URL?, active: URL) -> URL {
         if let remembered, isFolder(remembered.path) { return remembered }
         return active
@@ -79,13 +74,11 @@ public struct SessionState: Codable, Equatable, Sendable {
     }
 }
 
-/// Saves the open windows to a file so a relaunch brings them back, even after a normal quit.
 public enum SessionStore {
     public static var defaultURL: URL {
         URL.applicationSupportDirectory.appending(path: "Fennec/session.json")
     }
 
-    /// The saved session, or an empty one when the file is missing or unreadable.
     public static func load(from url: URL, fallback: URL) -> SessionState {
         guard let data = try? Data(contentsOf: url),
               let state = try? JSONDecoder().decode(SessionState.self, from: data) else {

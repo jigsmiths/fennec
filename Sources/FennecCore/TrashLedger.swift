@@ -1,8 +1,7 @@
 import Foundation
 import Synchronization
 
-/// Where each item Fennec trashed came from, so Put Back can return it. Finder keeps its own record,
-/// but only in the Trash's .DS_Store, which needs Full Disk Access to read.
+/// Finder's put-back record is in the Trash's .DS_Store, which needs Full Disk Access, so Fennec keeps its own.
 public final class TrashLedger: Sendable {
     public static let shared = TrashLedger(
         file: URL.applicationSupportDirectory.appending(path: "Fennec/trash-ledger.json"))
@@ -28,7 +27,6 @@ public final class TrashLedger: Sendable {
         originalByTrashedPath.withLock { $0[Self.key(trashed)].map { URL(filePath: $0) } }
     }
 
-    /// Drops items that are no longer in the Trash: put back, deleted or emptied.
     public func prune() {
         originalByTrashedPath.withLock {
             let kept = $0.filter { FileItem.existsWithoutFollowingLinks(URL(filePath: $0.key)) }

@@ -1,17 +1,15 @@
 import Foundation
 import Synchronization
 
-/// Copies, moves, trashes, renames and creates items. Every change is returned as undo steps.
 public struct FileOperationRunner: Sendable {
     public struct Placed: Sendable {
         public let url: URL
         public let step: UndoStep
     }
 
-    public struct Renamed: Sendable {
-        public let url: URL
-        /// Nil when the name didn't change.
-        public let step: UndoStep?
+    public enum RenameResult: Sendable {
+        case unchanged
+        case renamed(URL, UndoStep)
     }
 
     private let trashItems: @Sendable ([URL]) throws -> [URL]
@@ -24,9 +22,8 @@ public struct FileOperationRunner: Sendable {
         try trashItems([url])[0]
     }
 
-    /// `forceCopy` makes a same-disk move take the copy, verify, delete path, as between disks.
     public func transfer(
-        _ sources: [URL], to destination: URL, mode: TransferMode, forceCopy: Bool = false,
+        _ sources: [URL], to destination: URL, mode: TransferMode, copyThenDelete: Bool = false,
         onConflict: @escaping ConflictHandler,
         progress: @escaping @Sendable (OperationProgress) -> Void = { _ in },
         isCancelled: @escaping @Sendable () -> Bool = { false }
@@ -39,7 +36,9 @@ public struct FileOperationRunner: Sendable {
             }
         }
         let tracker = ProgressTracker(totalBytes: totals.bytes, totalItems: totals.files, report: progress)
-        let job = Job(mode: mode, forceCopy: forceCopy, onConflict: onConflict, tracker: tracker, isCancelled: isCancelled)
+        let job = Job(
+            mode: mode, copyThenDelete: copyThenDelete, onConflict: onConflict, tracker: tracker,
+            isCancelled: isCancelled)
 
         var result = TransferResult()
         for source in sources {
@@ -53,7 +52,7 @@ public struct FileOperationRunner: Sendable {
 
     private struct Job: Sendable {
         let mode: TransferMode
-        let forceCopy: Bool
+        let copyThenDelete: Bool
         let onConflict: ConflictHandler
         let tracker: ProgressTracker
         let isCancelled: @Sendable () -> Bool
@@ -85,8 +84,8 @@ public struct FileOperationRunner: Sendable {
             }
             target = UniqueName.available(for: name, in: destination)
         } else if FileItem.existsWithoutFollowingLinks(target) {
-            let isFolder = FileItem.isDirectory(source) && FileItem.isDirectory(target)
-            switch await job.onConflict(Conflict(source: source, existing: target, isFolder: isFolder)) {
+            let bothAreFolders = FileItem.isDirectory(source) && FileItem.isDirectory(target)
+            switch await job.onConflict(Conflict(source: source, existing: target, bothAreFolders: bothAreFolders)) {
             case .skip:
                 job.tracker.finishItem()
                 return nil
@@ -96,7 +95,7 @@ public struct FileOperationRunner: Sendable {
                 let existing = target
                 let trashed = try await BlockingIO.run { try trashItem(existing) }
                 result.steps.append(.trashed(original: existing, trashed: trashed))
-            case .merge where isFolder:
+            case .merge where bothAreFolders:
                 try await merge(source, into: target, job: job, result: &result)
                 return target
             case .merge:
@@ -106,7 +105,7 @@ public struct FileOperationRunner: Sendable {
 
         try job.checkCancelled()
         let finalTarget = target
-        if job.mode == .move, !job.forceCopy, FileItem.sameVolume(source, destination) {
+        if job.mode == .move, !job.copyThenDelete, FileItem.sameVolume(source, destination) {
             try await BlockingIO.run { try FileItem.move(source, to: finalTarget) }
             result.steps.append(.moved(from: source, to: finalTarget))
         } else {
@@ -145,7 +144,7 @@ public struct FileOperationRunner: Sendable {
             try FileManager.default.removeItem(at: source)
             return true
         }
-        if removed { result.steps.append(.removedFolder(source)) }
+        if removed { result.steps.append(.removedEmptySourceFolder(source)) }
     }
 
     public func trash(_ urls: [URL]) throws -> [UndoStep] {
@@ -153,7 +152,6 @@ public struct FileOperationRunner: Sendable {
         return zip(urls, try trashItems(urls)).map { .trashed(original: $0, trashed: $1) }
     }
 
-    /// Moves trashed items back where they came from, recreating missing folders. Never replaces an item.
     public func putBack(_ items: [(trashed: URL, original: URL)]) throws -> [UndoStep] {
         if let taken = items.first(where: { FileItem.existsWithoutFollowingLinks($0.original) }) {
             throw FileOperationError.alreadyExists(taken.original.lastPathComponent)
@@ -168,18 +166,18 @@ public struct FileOperationRunner: Sendable {
         return steps
     }
 
-    public func rename(_ url: URL, to newName: String) throws -> Renamed {
+    public func rename(_ url: URL, to newName: String) throws -> RenameResult {
         let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name != ".", name != "..", !name.contains("/"), !name.contains(":") else {
             throw FileOperationError.invalidName(newName)
         }
-        if name == url.lastPathComponent { return Renamed(url: url, step: nil) }
+        if name == url.lastPathComponent { return .unchanged }
 
         let target = url.deletingLastPathComponent().appendingPathComponent(name)
         let caseOnly = name.lowercased() == url.lastPathComponent.lowercased()
         if !caseOnly, FileItem.existsWithoutFollowingLinks(target) { throw FileOperationError.alreadyExists(name) }
         try FileItem.move(url, to: target)
-        return Renamed(url: target, step: .moved(from: url, to: target))
+        return .renamed(target, .moved(from: url, to: target))
     }
 
     public func createFolder(in directory: URL, named name: String = "untitled folder") throws -> Placed {
@@ -188,7 +186,6 @@ public struct FileOperationRunner: Sendable {
         return Placed(url: url, step: .created(url))
     }
 
-    /// Reverses the steps, newest first. Created items go to the Trash rather than being deleted.
     public func undo(_ steps: [UndoStep]) throws {
         for step in steps.reversed() {
             switch step {
@@ -200,7 +197,7 @@ public struct FileOperationRunner: Sendable {
                 try FileItem.move(to, to: from)
             case .trashed(let original, let trashed):
                 try FileItem.move(trashed, to: original)
-            case .removedFolder(let url):
+            case .removedEmptySourceFolder(let url):
                 try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
             }
         }

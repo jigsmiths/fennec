@@ -2,12 +2,10 @@ import Darwin
 import Foundation
 import UniformTypeIdentifiers
 
-/// Lists everything under a folder for the fuzzy finder.
 public enum FileIndexer {
     public struct Item: Sendable {
         public let isDirectory: Bool
         public let isBrowsable: Bool
-        /// The path relative to the searched folder, ready to match.
         public let candidate: FuzzyMatcher.Candidate
 
         public var relativePath: String { candidate.text }
@@ -19,7 +17,7 @@ public enum FileIndexer {
 
     private static let skippedFolders: Set<String> = [".git", "node_modules"]
 
-    /// Walks `root` breadth-first, so nearby items come first and one deep tree can't use up the whole `limit`.
+    // Breadth-first, so nearby items come first and one deep tree can't use up the whole limit.
     /// Hands over `batchSize` items at a time and stops after `limit` items or when the current task is cancelled.
     public static func walk(
         _ root: URL, includeHidden: Bool, limit: Int, batchSize: Int, onBatch: ([Item]) -> Void

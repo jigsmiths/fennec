@@ -64,8 +64,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
 
         window.delegate = self
         window.contentViewController = splitController
-        // Only once the split is in the window: that restores the autosaved (shared) collapsed state, but each
-        // window keeps its own preview setting.
+        // Adding the split restores the shared autosaved collapse state, so apply this window's own setting after.
         previewItem.isCollapsed = !state.previewVisible
         window.titleVisibility = .hidden
         window.toolbarStyle = .unified
@@ -206,7 +205,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
             case .folder(let url):
                 pane.navigate(to: url)
                 UserDefaults.standard.set(PathEntry.abbreviated(url) + "/", forKey: Self.goToFolderPathKey)
-            case .item(let url):
+            case .reveal(let url):
                 pane.navigate(to: url.deletingLastPathComponent(), selecting: url)
                 UserDefaults.standard.set(PathEntry.abbreviated(url), forKey: Self.goToFolderPathKey)
             case .notFound:

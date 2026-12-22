@@ -20,12 +20,12 @@ import Testing
 
     @Test func reportsMatchedPositions() throws {
         let result = try #require(match("abc", "a/b/c"))
-        #expect(result.positions == [0, 2, 4])
+        #expect(result.utf16Offsets == [0, 2, 4])
     }
 
     @Test func prefersTheFilenameOverTheDirectory() throws {
         let result = try #require(match("main", "main/x/main.swift"))
-        #expect(result.positions == [7, 8, 9, 10])
+        #expect(result.utf16Offsets == [7, 8, 9, 10])
     }
 
     @Test func spaceSeparatedTermsMustAllMatch() {
@@ -63,7 +63,7 @@ import Testing
     }
 
     private func signature(_ result: FuzzyMatcher.SearchResult) -> [String] {
-        result.top.map { "\($0.index):\($0.match.score):\($0.match.positions)" }
+        result.top.map { "\($0.index):\($0.match.score):\($0.match.utf16Offsets)" }
     }
 
     @Test func searchMatchesAFullSortAcrossChunks() {
@@ -117,11 +117,11 @@ import Testing
         [FuzzyMatcher.Candidate(prefix + candidate.text), FuzzyMatcher.Candidate("other/" + candidate.text)]
     }
     private static let homeScope = FuzzyMatcher.Scope(
-        indices: Array(stride(from: 0, to: homeCorpus.count, by: 2)), skip: prefix.utf16.count)
+        indices: Array(stride(from: 0, to: homeCorpus.count, by: 2)), ignoredUTF16Prefix: prefix.utf16.count)
 
     private func scopedSignature(_ result: FuzzyMatcher.SearchResult) -> [String] {
-        let skip = Self.homeScope.skip
-        return result.top.map { "\($0.index / 2):\($0.match.score):\($0.match.positions.map { $0 - skip })" }
+        let ignored = Self.homeScope.ignoredUTF16Prefix
+        return result.top.map { "\($0.index / 2):\($0.match.score):\($0.match.utf16Offsets.map { $0 - ignored })" }
     }
 
     @Test func scopedSearchRanksLikeASearchWithoutThePrefix() {
@@ -135,7 +135,7 @@ import Testing
 
     @Test func theScopePrefixIsNotMatched() {
         let candidates = [FuzzyMatcher.Candidate("src/personal/notes.txt")]
-        let scope = FuzzyMatcher.Scope(indices: [0], skip: "src/personal/".utf16.count)
+        let scope = FuzzyMatcher.Scope(indices: [0], ignoredUTF16Prefix: "src/personal/".utf16.count)
 
         #expect(FuzzyMatcher.search(.init("src"), in: candidates, limit: 10, scope: scope).top.isEmpty)
         #expect(FuzzyMatcher.search(.init("pers"), in: candidates, limit: 10, scope: scope).top.isEmpty)
@@ -144,7 +144,9 @@ import Testing
 
     @Test func scopedNarrowingIncludesItemsAddedSinceThePreviousSearch() {
         let firstPart = Array(Self.homeCorpus.prefix(20_000))
-        let firstScope = FuzzyMatcher.Scope(indices: Self.homeScope.indices.filter { $0 < 20_000 }, skip: Self.homeScope.skip)
+        let firstScope = FuzzyMatcher.Scope(
+            indices: Self.homeScope.indices.filter { $0 < 20_000 },
+            ignoredUTF16Prefix: Self.homeScope.ignoredUTF16Prefix)
         let previous = FuzzyMatcher.search(.init("read"), in: firstPart, limit: 40, scope: firstScope)
         let narrowed = FuzzyMatcher.search(
             .init("readme"), in: Self.homeCorpus, limit: 40, after: previous.state, scope: Self.homeScope)

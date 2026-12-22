@@ -1,6 +1,5 @@
 import Foundation
 
-/// Finder-style free names: "a.txt" becomes "a 2.txt", and "a 2.txt" becomes "a 3.txt".
 public enum UniqueName {
     public static func available(for name: String, in directory: URL) -> URL {
         let first = directory.appendingPathComponent(name)

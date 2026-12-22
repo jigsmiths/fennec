@@ -3,7 +3,7 @@ import Testing
 @testable import FennecCore
 
 struct FolderStatsTests {
-    private let stats = FolderStats(bytes: 42, calculated: Date(timeIntervalSince1970: 0))
+    private let stats = FolderStats(logicalBytes: 42, calculated: Date(timeIntervalSince1970: 0))
 
     @Test func applySetsFoldersAndPackagesByNormalizedName() {
         let entries = [

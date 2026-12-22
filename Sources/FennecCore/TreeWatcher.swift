@@ -1,11 +1,13 @@
 import CoreServices
 import Foundation
 
-/// Reports, on the main thread, which folders anywhere under a root had their contents change.
+public enum TreeChange: Sendable {
+    case folders([String])
+    case everything
+}
+
 public final class TreeWatcher {
-    /// Changed folders relative to the root ("" is the root). `everything` is true when FSEvents lost track
-    /// and the whole tree must be treated as changed.
-    public typealias Handler = @MainActor @Sendable (_ folders: [String], _ everything: Bool) -> Void
+    public typealias Handler = @MainActor @Sendable (TreeChange) -> Void
 
     private let stream: FSEventStreamRef?
 
@@ -29,8 +31,9 @@ public final class TreeWatcher {
                     folders.append(folder)
                 }
             }
-            if everything || !folders.isEmpty {
-                MainActor.assumeIsolated { watcher.onChange(folders, everything) }
+            let change: TreeChange? = everything ? .everything : folders.isEmpty ? nil : .folders(folders)
+            if let change {
+                MainActor.assumeIsolated { watcher.onChange(change) }
             }
         }
 

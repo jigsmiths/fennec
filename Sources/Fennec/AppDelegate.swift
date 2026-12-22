@@ -36,8 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateNow
     }
 
-    // Fennec restores windows from its own session file. Opting out of macOS's restoration also stops its
-    // "reopen windows?" prompt after a crash, which blocks launch until answered.
+    // Fennec restores its own session; macOS's restoration would add a launch-blocking "reopen windows?" prompt.
     func applicationShouldSaveSecureApplicationState(_ app: NSApplication) -> Bool {
         false
     }

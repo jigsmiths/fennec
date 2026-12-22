@@ -123,7 +123,7 @@ final class FolderStatsService {
         current = nil
         postActivity()
         guard let walk else { return }
-        try? await store.save(walk, at: url)
+        try? await store.replaceSubtree(walk, at: url)
         NotificationCenter.default.post(name: Self.didUpdate, object: url)
     }
 
@@ -144,6 +144,6 @@ final class FolderStatsService {
         if !walksNetworkVolumes, (try? url.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal == false {
             return nil
         }
-        return FolderWalker.walk(url, isCancelled: isCancelled, progress: progress)
+        return try? FolderWalker.walk(url, isCancelled: isCancelled, progress: progress)
     }
 }

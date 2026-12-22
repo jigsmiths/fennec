@@ -5,8 +5,6 @@ public enum StatusText {
         selection.isEmpty ? "\(itemCount.formatted()) item\(itemCount == 1 ? "" : "s")" : SelectionSummary.describe(selection)
     }
 
-    /// The right side while a folder is being sized, e.g. "Sizing Library · 64% · 3 queued". Without a
-    /// previous walk to compare with, it counts files instead of showing a percentage.
     public static func scan(name: String, progress: FolderWalker.Progress, expectedFiles: Int64?, queued: Int) -> String {
         var parts = ["Sizing \(name)"]
         if let fraction = progress.fraction(ofExpected: expectedFiles) {

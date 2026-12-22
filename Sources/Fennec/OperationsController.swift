@@ -90,7 +90,7 @@ final class OperationsController {
     }
 
     private func ask(_ conflict: Conflict, job: Job, memory: ConflictMemory) async -> ConflictChoice {
-        if let remembered = conflict.isFolder ? memory.forFolders : memory.forFiles { return remembered }
+        if let remembered = conflict.bothAreFolders ? memory.forFolders : memory.forFiles { return remembered }
         guard let window else { return .skip }
 
         let name = conflict.existing.lastPathComponent
@@ -98,7 +98,7 @@ final class OperationsController {
         let alert = NSAlert()
         alert.messageText = "“\(name)” already exists in “\(folder)”."
         var choices: [ConflictChoice]
-        if conflict.isFolder {
+        if conflict.bothAreFolders {
             alert.informativeText = "Merge combines both folders. You'll be asked about any file that exists in both."
             choices = [.merge, .keepBoth, .replace, .skip]
             ["Merge", "Keep Both", "Replace", "Skip"].forEach { alert.addButton(withTitle: $0) }
@@ -119,7 +119,7 @@ final class OperationsController {
         }
         let choice = choices[index]
         if alert.suppressionButton?.state == .on {
-            if conflict.isFolder { memory.forFolders = choice } else { memory.forFiles = choice }
+            if conflict.bothAreFolders { memory.forFolders = choice } else { memory.forFiles = choice }
         }
         return choice
     }
@@ -242,10 +242,10 @@ final class OperationsController {
     func rename(_ url: URL, to name: String) async -> URL? {
         let runner = runner
         do {
-            let renamed = try await BlockingIO.run { try runner.rename(url, to: name) }
-            guard let step = renamed.step else { return nil }
+            let result = try await BlockingIO.run { try runner.rename(url, to: name) }
+            guard case .renamed(let renamed, let step) = result else { return nil }
             registerUndo([step], name: "Rename")
-            return renamed.url
+            return renamed
         } catch {
             showError(error)
             return nil

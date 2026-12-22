@@ -38,7 +38,7 @@ struct FileFormattingTests {
     @Test func foldersAndPackagesWithStatsShowTheirTotal() {
         for isPackage in [false, true] {
             var entry = FileEntry(url: URL(filePath: "/x/Sub"), isDirectory: true, isPackage: isPackage, size: 64)
-            entry.folderStats = FolderStats(bytes: 5000, calculated: Date())
+            entry.folderStats = FolderStats(logicalBytes: 5000, calculated: Date())
             #expect(FileFormatting.size(for: entry) == FileFormatting.bytes(5000))
         }
     }
@@ -46,7 +46,8 @@ struct FileFormattingTests {
     @Test func folderStatsDetailListsCountsDiskUseAndAge() {
         let now = Date()
         let stats = FolderStats(
-            bytes: 10, allocated: 8192, files: 1204, subfolders: 1, calculated: now - 7200, incomplete: true)
+            logicalBytes: 10, allocatedBytes: 8192, files: 1204, subfolders: 1, calculated: now - 7200,
+            incomplete: true)
 
         let lines = FileFormatting.folderStatsDetail(stats, now: now).components(separatedBy: "\n")
 

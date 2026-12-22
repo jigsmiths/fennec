@@ -1,29 +1,22 @@
 import Foundation
 
-/// Typed paths for Go to Folder: where they lead, and which folders could complete them.
 public enum PathEntry {
     public enum Target: Sendable {
         case folder(URL)
-        /// A file or package, to show selected in its folder.
-        case item(URL)
+        case reveal(URL)
         case notFound
     }
 
-    /// Typed text split at its last slash: the folder to list and the name being typed in it.
     public struct Query: Equatable, Sendable {
         public let folder: URL
-        /// The text up to and including the last slash, kept as typed.
         public let typedFolder: String
         public let partial: String
     }
 
     public struct Suggestion: Equatable, Sendable {
-        /// The name Finder shows, e.g. an App Library's app name.
-        public let name: String
+        public let displayName: String
         public let url: URL
-        /// The matched part of `name`, in UTF-16 units.
         public let matchRange: NSRange
-        /// The field text after choosing this suggestion.
         public let completion: String
     }
 
@@ -33,7 +26,7 @@ public enum PathEntry {
         guard !text.isEmpty else { return .notFound }
         let url = expand(text, relativeTo: base, home: home)
         guard FileManager.default.fileExists(atPath: url.path) else { return .notFound }
-        return DirectoryLoader.entry(at: url).isBrowsable ? .folder(url) : .item(url)
+        return DirectoryLoader.entry(at: url).isBrowsable ? .folder(url) : .reveal(url)
     }
 
     public static func query(for text: String, relativeTo base: URL, home: URL = defaultHome) -> Query {
@@ -45,7 +38,6 @@ public enum PathEntry {
                      partial: String(text[text.index(after: slash)...]))
     }
 
-    /// The folders in a folder, with iCloud Drive's App Libraries merged in like Finder. Empty if it can't be read.
     public static func folders(in folder: URL) -> [FileEntry] {
         ((try? DirectoryLoader.loadSync(folder)) ?? []).filter(\.isBrowsable)
     }
@@ -71,7 +63,7 @@ public enum PathEntry {
             let completion = isInListedFolder
                 ? query.typedFolder + entry.url.lastPathComponent + "/"
                 : abbreviated(entry.url, home: home) + "/"
-            return Suggestion(name: entry.name, url: entry.url, matchRange: range, completion: completion)
+            return Suggestion(displayName: entry.name, url: entry.url, matchRange: range, completion: completion)
         }
     }
 

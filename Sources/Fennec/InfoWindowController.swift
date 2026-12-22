@@ -119,11 +119,11 @@ final class InfoWindowController: NSWindowController, NSWindowDelegate {
         sizeTask = Task { [weak self] in
             let cancelled = CancelFlag()
             let totals = await withTaskCancellationHandler {
-                try? await BlockingIO.run { FileInfo.folderTotals(url, isCancelled: cancelled.get) }
+                try? await BlockingIO.run { try FileInfo.folderTotals(url, isCancelled: cancelled.get) }
             } onCancel: {
                 cancelled.set()
             }
-            guard let self, !Task.isCancelled, let totals = totals.flatMap({ $0 }) else { return }
+            guard let self, !Task.isCancelled, let totals else { return }
             self.sizeLabel.stringValue = FileInfoFormatting.folderSize(bytes: totals.bytes, items: totals.items)
         }
     }

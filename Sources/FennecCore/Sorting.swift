@@ -21,8 +21,7 @@ public enum Sorting {
         return sorted(visible, by: order)
     }
 
-    // String.compare(options: .numeric) takes seconds on 50k names, so names are
-    // compared as precomputed lowercase UTF-8 bytes and kinds as integer ranks.
+    // String.compare(options: .numeric) is slow on large folders, so compare precomputed bytes and ranks.
     public static func sorted(_ entries: [FileEntry], by order: SortOrder) -> [FileEntry] {
         let names = entries.map { Array($0.name.lowercased().utf8) }
         let kindRanks = order.key == .kind ? kindLabelRanks(entries) : []

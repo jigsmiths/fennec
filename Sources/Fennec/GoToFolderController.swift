@@ -281,7 +281,7 @@ private final class SuggestionCell: NSTableCellView {
     func show(_ suggestion: PathEntry.Suggestion, icon image: NSImage) {
         icon.image = image
         let size = NSFont.systemFontSize
-        let text = NSMutableAttributedString(string: suggestion.name, attributes: [.font: NSFont.systemFont(ofSize: size)])
+        let text = NSMutableAttributedString(string: suggestion.displayName, attributes: [.font: NSFont.systemFont(ofSize: size)])
         if NSMaxRange(suggestion.matchRange) <= text.length {
             text.addAttribute(.font, value: NSFont.boldSystemFont(ofSize: size), range: suggestion.matchRange)
         }

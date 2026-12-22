@@ -1,10 +1,8 @@
 import Foundation
 
-/// Decides whether a row in the shortcuts panel matches what the user typed, by command name or by keys.
 public enum ShortcutSearch {
     public typealias Modifier = ShortcutLabel.Modifier
 
-    /// `keys` is the label shown in the panel, like "⇧⌘C" or "⌘O or ⌘↓".
     public static func matches(query: String, name: String, keys: String) -> Bool {
         let query = query.trimmingCharacters(in: .whitespaces)
         if query.isEmpty || name.localizedCaseInsensitiveContains(query) { return true }

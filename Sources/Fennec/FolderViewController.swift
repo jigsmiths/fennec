@@ -179,9 +179,7 @@ final class FolderViewController: NSViewController {
     func show(_ url: URL, selecting selection: URL?, takeFocus: Bool = true) {
         loadViewIfNeeded()
         directory = url
-        // The Trash view also lists iCloud Drive's trash, which is a separate folder.
-        let watched = FinderTrash.isTrash(url)
-            ? [url, Places.iCloudDrive.deletingLastPathComponent().appendingPathComponent(".Trash")] : [url]
+        let watched = FinderTrash.isTrash(url) ? [url, Places.iCloudDriveTrash] : [url]
         watchers = watched.map { DirectoryWatcher(url: $0) { [weak self] in self?.folderChanged() } }
         load(url, selecting: selection.map { [$0.standardizedFileURL.path] } ?? [], keepScroll: false)
         if takeFocus { content.focus() }

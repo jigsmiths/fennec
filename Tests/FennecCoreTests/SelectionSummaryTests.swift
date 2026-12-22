@@ -27,7 +27,7 @@ struct SelectionSummaryTests {
 
     private func measured(_ name: String, _ bytes: Int64) -> FileEntry {
         var entry = folder(name)
-        entry.folderStats = FolderStats(bytes: bytes, calculated: Date())
+        entry.folderStats = FolderStats(logicalBytes: bytes, calculated: Date())
         return entry
     }
 

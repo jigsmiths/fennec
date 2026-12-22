@@ -30,7 +30,6 @@ public enum ICloudDrive {
         }
     }
 
-    /// The App Library a folder is in, given the path of its "Documents" folder or anything inside it.
     public static func library(containing url: URL, in mobileDocuments: URL = mobileDocuments) -> Library? {
         let root = mobileDocuments.standardizedFileURL.path
         let path = url.standardizedFileURL.path

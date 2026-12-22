@@ -6,15 +6,13 @@ public enum TransferMode: Sendable, Equatable {
 
 public enum ConflictChoice: Sendable, Equatable {
     case skip, keepBoth, replace
-    /// Folders only: combine the contents, asking again for each clashing item inside.
     case merge
 }
 
 public struct Conflict: Sendable {
     public let source: URL
     public let existing: URL
-    /// True when both the incoming and the existing item are folders, so merging is possible.
-    public let isFolder: Bool
+    public let bothAreFolders: Bool
 }
 
 public typealias ConflictHandler = @Sendable (Conflict) async -> ConflictChoice
@@ -27,18 +25,15 @@ public struct OperationProgress: Sendable, Equatable {
     public var currentName: String
 }
 
-/// One reversible step of a finished operation. Undo runs them backwards.
 public enum UndoStep: Sendable, Equatable {
     case created(URL)
     case moved(from: URL, to: URL)
     case trashed(original: URL, trashed: URL)
-    /// An emptied source folder removed after a merge-move; undo recreates it.
-    case removedFolder(URL)
+    case removedEmptySourceFolder(URL)
 }
 
 public struct TransferResult: Sendable {
     public var steps: [UndoStep] = []
-    /// The top-level items now in the destination, for selecting them afterwards.
     public var placed: [URL] = []
 }
 
@@ -64,7 +59,6 @@ public enum FileOperationError: Error, Equatable, LocalizedError {
     }
 }
 
-/// Finder's drag rules: same disk moves, another disk copies; Option forces copy, Command forces move.
 public enum DropRules {
     public static func mode(sameVolume: Bool, option: Bool, command: Bool) -> TransferMode {
         if option { return .copy }

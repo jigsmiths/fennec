@@ -1,7 +1,6 @@
 import Foundation
 
-/// Moves items to the Trash. macOS's own trash call can refuse iCloud items that another app created
-/// (permission error 513) unless the caller is Finder, so those are handed to Finder.
+/// macOS refuses to trash iCloud items another app created (error 513) unless Finder asks, so Finder does it.
 public enum FinderTrash {
     public enum Failure: Error, Equatable, LocalizedError {
         case automationDenied
@@ -63,8 +62,7 @@ public enum FinderTrash {
         return underlying?.domain == NSPOSIXErrorDomain && underlying?.code == Int(EPERM)
     }
 
-    /// Everything in the Trash, from every trash folder (home, iCloud Drive, other disks). Listing ~/.Trash
-    /// directly needs Full Disk Access, but Finder can list it.
+    /// Listing ~/.Trash directly needs Full Disk Access, but Finder can list every trash folder.
     public static func items() throws -> [URL] {
         itemURLs(from: try runFinder("tell application \"Finder\" to set found to URL of every item of trash\n"
             + "set AppleScript's text item delimiters to linefeed\nfound as text", arguments: []))

@@ -8,7 +8,7 @@ private func path(_ url: URL) -> String { url.standardizedFileURL.path }
 private func describe(_ target: PathEntry.Target) -> String {
     switch target {
     case .folder(let url): "folder \(path(url))"
-    case .item(let url): "item \(path(url))"
+    case .reveal(let url): "item \(path(url))"
     case .notFound: "not found"
     }
 }
@@ -66,7 +66,7 @@ struct PathEntrySuggestionTests {
 
         let result = suggestions("~/doc", base: home.url, home: home.url)
 
-        #expect(result.map(\.name) == ["docker", "Documents", "My Docs"])
+        #expect(result.map(\.displayName) == ["docker", "Documents", "My Docs"])
         #expect(result.map(\.matchRange) == [NSRange(location: 0, length: 3), NSRange(location: 0, length: 3),
                                              NSRange(location: 3, length: 3)])
         #expect(result.map(\.completion) == ["~/docker/", "~/Documents/", "~/My Docs/"])
@@ -78,7 +78,7 @@ struct PathEntrySuggestionTests {
 
         let result = suggestions("~/Projects/", base: home.url, home: home.url, limit: 3)
 
-        #expect(result.map(\.name) == ["A", "B", "C"])
+        #expect(result.map(\.displayName) == ["A", "B", "C"])
         #expect(result.first?.matchRange == NSRange(location: 0, length: 0))
     }
 
@@ -96,10 +96,10 @@ struct PathEntrySuggestionTests {
         try home.folder(".config")
         try home.folder("code")
 
-        #expect(suggestions("~/c", base: home.url, home: home.url).map(\.name) == ["code"])
-        #expect(suggestions("~/c", base: home.url, home: home.url, includeHidden: true).map(\.name)
+        #expect(suggestions("~/c", base: home.url, home: home.url).map(\.displayName) == ["code"])
+        #expect(suggestions("~/c", base: home.url, home: home.url, includeHidden: true).map(\.displayName)
             == ["code", ".config"])
-        #expect(suggestions("~/.c", base: home.url, home: home.url).map(\.name) == [".config"])
+        #expect(suggestions("~/.c", base: home.url, home: home.url).map(\.displayName) == [".config"])
     }
 
     @Test func aMissingFolderGivesNoSuggestions() throws {
@@ -115,11 +115,11 @@ struct PathEntrySuggestionTests {
 
         let result = suggestions("~/Library/Mobile Documents/com~apple~CloudDocs/", base: home.url, home: home.url)
 
-        #expect(Set(result.map(\.name)) == ["Notes", "Numbers"])
-        let numbers = try #require(result.first { $0.name == "Numbers" })
+        #expect(Set(result.map(\.displayName)) == ["Notes", "Numbers"])
+        let numbers = try #require(result.first { $0.displayName == "Numbers" })
         #expect(path(numbers.url) == path(home.url.appendingPathComponent("Library/Mobile Documents/Numbers/Documents")))
         #expect(numbers.completion == "~/Library/Mobile Documents/Numbers/Documents/")
-        #expect(result.first { $0.name == "Notes" }?.completion
+        #expect(result.first { $0.displayName == "Notes" }?.completion
             == "~/Library/Mobile Documents/com~apple~CloudDocs/Notes/")
     }
 }

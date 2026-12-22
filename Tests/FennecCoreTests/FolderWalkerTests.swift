@@ -4,10 +4,14 @@ import Testing
 
 @Suite struct FolderWalkerTests {
     private func walk(_ url: URL) throws -> [String: FolderStats] {
-        let walk = try #require(FolderWalker.walk(url))
+        let walk = try FolderWalker.walk(url)
         var paths: [String] = []
         for folder in walk.folders {
-            paths.append(folder.parent < 0 ? "" : (paths[folder.parent].isEmpty ? "" : paths[folder.parent] + "/") + folder.name)
+            guard let parent = folder.parent else {
+                paths.append("")
+                continue
+            }
+            paths.append((paths[parent].isEmpty ? "" : paths[parent] + "/") + folder.name)
         }
         return Dictionary(uniqueKeysWithValues: zip(paths, walk.folders.map(\.stats)))
     }
@@ -22,15 +26,15 @@ import Testing
         let stats = try walk(dir.url)
 
         #expect(stats.keys.sorted() == ["", "sub", "sub/deep"])
-        #expect(stats[""]?.bytes == 35)
+        #expect(stats[""]?.logicalBytes == 35)
         #expect(stats[""]?.files == 3)
         #expect(stats[""]?.subfolders == 2)
-        #expect(stats["sub"]?.bytes == 30)
+        #expect(stats["sub"]?.logicalBytes == 30)
         #expect(stats["sub"]?.files == 2)
         #expect(stats["sub"]?.subfolders == 1)
-        #expect(stats["sub/deep"]?.bytes == 20)
+        #expect(stats["sub/deep"]?.logicalBytes == 20)
         #expect(stats["sub/deep"]?.subfolders == 0)
-        #expect(try #require(stats[""]?.allocated) > 0)
+        #expect(try #require(stats[""]?.allocatedBytes) > 0)
         #expect(stats[""]?.incomplete == false)
     }
 
@@ -39,11 +43,11 @@ import Testing
         try dir.folder("a/b/c")
         try dir.folder("d")
 
-        let walk = try #require(FolderWalker.walk(dir.url))
+        let walk = try FolderWalker.walk(dir.url)
 
-        #expect(walk.folders.first?.parent == -1)
+        #expect(walk.folders.first?.parent == nil)
         for (index, folder) in walk.folders.enumerated().dropFirst() {
-            #expect(folder.parent < index)
+            #expect(try #require(folder.parent) < index)
         }
     }
 
@@ -55,7 +59,7 @@ import Testing
 
         let stats = try walk(dir.url)
 
-        #expect(stats[""]?.bytes == 10)
+        #expect(stats[""]?.logicalBytes == 10)
         #expect(stats[".config"]?.files == 1)
     }
 
@@ -70,7 +74,7 @@ import Testing
 
         #expect(stats.keys.sorted() == [""])
         #expect(stats[""]?.files == 1)
-        #expect(try #require(stats[""]?.bytes) < 10_000)
+        #expect(try #require(stats[""]?.logicalBytes) < 10_000)
     }
 
     @Test func recordsPackagesButNotTheFoldersInside() throws {
@@ -81,9 +85,9 @@ import Testing
         let stats = try walk(dir.url)
 
         #expect(stats.keys.sorted() == ["", "Tool.app"])
-        #expect(stats["Tool.app"]?.bytes == 7)
+        #expect(stats["Tool.app"]?.logicalBytes == 7)
         #expect(stats["Tool.app"]?.subfolders == 2)
-        #expect(stats[""]?.bytes == 7)
+        #expect(stats[""]?.logicalBytes == 7)
     }
 
     @Test func walkingAPackageRecordsOnlyThePackage() throws {
@@ -94,7 +98,7 @@ import Testing
         let stats = try walk(dir.url.appendingPathComponent("Tool.app"))
 
         #expect(stats.keys.sorted() == [""])
-        #expect(stats[""]?.bytes == 7)
+        #expect(stats[""]?.logicalBytes == 7)
     }
 
     @Test func tracksTheNewestModificationInside() throws {
@@ -107,8 +111,8 @@ import Testing
 
         let stats = try walk(dir.url)
 
-        #expect(stats[""]?.newest == date)
-        #expect(stats["sub"]?.newest == date)
+        #expect(stats[""]?.newestModification == date)
+        #expect(stats["sub"]?.newestModification == date)
     }
 
     @Test func marksFoldersItCannotReadAsIncomplete() throws {
@@ -123,7 +127,7 @@ import Testing
 
         #expect(stats["locked"]?.incomplete == true)
         #expect(stats[""]?.incomplete == true)
-        #expect(stats[""]?.bytes == 0)
+        #expect(stats[""]?.logicalBytes == 0)
     }
 
     @Test func reportsProgressAsItGoes() throws {
@@ -134,7 +138,7 @@ import Testing
         try dir.file("a/b/two.txt", bytes: 100)
 
         var reports: [FolderWalker.Progress] = []
-        _ = FolderWalker.walk(dir.url, progressInterval: .zero) { reports.append($0) }
+        _ = try FolderWalker.walk(dir.url, progressInterval: .zero) { reports.append($0) }
 
         #expect(reports.map(\.folder) == ["", "a", "a/b"])
         #expect(reports.map(\.files) == [1, 2, 3])
@@ -146,7 +150,7 @@ import Testing
         let past = FolderWalker.Progress(files: 150, bytes: 0, folder: "")
 
         #expect(halfway.fraction(ofExpected: 100) == 0.5)
-        #expect(past.fraction(ofExpected: 100) == 0.99)
+        #expect(past.fraction(ofExpected: 100) == FolderWalker.Progress.maxFractionBeforeDone)
         #expect(halfway.fraction(ofExpected: nil) == nil)
         #expect(halfway.fraction(ofExpected: 0) == nil)
     }
@@ -156,9 +160,9 @@ import Testing
         try dir.folder("a/b")
 
         var checks = 0
-        let walk = FolderWalker.walk(dir.url) { checks += 1; return checks > 1 }
-
-        #expect(walk == nil)
+        #expect(throws: CancellationError.self) {
+            try FolderWalker.walk(dir.url) { checks += 1; return checks > 1 }
+        }
     }
 
     @Test func readerFlagsMountPoints() throws {

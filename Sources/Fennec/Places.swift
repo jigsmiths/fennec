@@ -13,6 +13,8 @@ enum Places {
     static let iCloudDrive = home.appendingPathComponent(
         "Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
 
+    static let iCloudDriveTrash = iCloudDrive.deletingLastPathComponent().appendingPathComponent(".Trash")
+
     static var standard: [Place] {
         var places = [
             Place(name: "Home", symbol: "house", url: home),

@@ -1,8 +1,6 @@
 import Foundation
 
 public enum SelectionSummary {
-    /// Describes a multi-item selection, e.g. "3 items (1 folder), 4 KB". Folders count toward the size only once
-    /// their stats are known, and a selection of folders with none known shows no size at all.
     public static func describe(_ entries: [FileEntry]) -> String {
         let folders = entries.filter(\.isBrowsable).count
         let files = entries.count - folders

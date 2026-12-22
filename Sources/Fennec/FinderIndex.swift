@@ -73,7 +73,7 @@ final class FinderIndex {
             indices.append(index)
         }
         scopeCache = (folder, generation, candidates.count, indices)
-        return FuzzyMatcher.Scope(indices: indices, skip: prefix.utf16.count)
+        return FuzzyMatcher.Scope(indices: indices, ignoredUTF16Prefix: prefix.utf16.count)
     }
 
     private static func normalized(_ url: URL) -> String {
@@ -86,8 +86,8 @@ final class FinderIndex {
         isStale = false
         isWalking = true
         if watcher == nil {
-            watcher = TreeWatcher(url: root) { [weak self] folders, everything in
-                self?.treeChanged(folders, everything: everything)
+            watcher = TreeWatcher(url: root) { [weak self] change in
+                self?.treeChanged(change)
             }
         }
 
@@ -136,9 +136,9 @@ final class FinderIndex {
         for listener in listeners.values { listener() }
     }
 
-    private func treeChanged(_ changed: [String], everything: Bool) {
+    private func treeChanged(_ change: TreeChange) {
         guard !isStale else { return }
-        guard everything || changed.contains(where: folders.contains) else { return }
+        if case .folders(let changed) = change, !changed.contains(where: folders.contains) { return }
         isStale = true
         refreshWhileShown()
     }

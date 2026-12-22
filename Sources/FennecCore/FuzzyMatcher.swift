@@ -1,8 +1,7 @@
 import Foundation
 import Synchronization
 
-/// fzf-style fuzzy matching: the query's characters must appear in order, and matches that are consecutive or
-/// start a word score higher. Works on UTF-16 so positions line up with NSString ranges for highlighting.
+/// Works on UTF-16 so match offsets line up with NSString ranges for highlighting.
 public enum FuzzyMatcher {
     public struct Candidate: Sendable {
         public let text: String
@@ -31,8 +30,7 @@ public enum FuzzyMatcher {
 
     public struct Match: Sendable, Equatable {
         public let score: Int
-        /// UTF-16 offsets of the matched characters, ascending.
-        public let positions: [Int]
+        public let utf16Offsets: [Int]
     }
 
     public struct Ranked: Sendable {
@@ -40,20 +38,16 @@ public enum FuzzyMatcher {
         public let match: Match
     }
 
-    /// Part of the candidates, such as one folder's subtree in an index of a parent folder.
     public struct Scope: Sendable {
-        /// The candidates to search, ascending.
         public let indices: [Int]
-        /// UTF-16 units at the start of each text to ignore, e.g. the folder's path relative to the index root.
-        public let skip: Int
+        public let ignoredUTF16Prefix: Int
 
-        public init(indices: [Int], skip: Int) {
+        public init(indices: [Int], ignoredUTF16Prefix: Int) {
             self.indices = indices
-            self.skip = skip
+            self.ignoredUTF16Prefix = ignoredUTF16Prefix
         }
     }
 
-    /// What a search needs to narrow the next one when the user keeps typing.
     public struct SearchState: Sendable {
         enum Matched: Sendable {
             case all
@@ -61,7 +55,7 @@ public enum FuzzyMatcher {
         }
 
         let queryText: String
-        let skip: Int
+        let ignoredUTF16Prefix: Int
         let matched: Matched
         let candidateCount: Int
     }
@@ -86,14 +80,15 @@ public enum FuzzyMatcher {
 
     private static let chunkSize = 16_384
 
-    /// Matches from UTF-16 offset `skip` on; positions are still offsets into the whole text.
-    public static func match(_ query: Query, _ candidate: Candidate, skip: Int = 0) -> Match? {
+    public static func match(_ query: Query, _ candidate: Candidate, ignoredUTF16Prefix: Int = 0) -> Match? {
         var scratch = [Int](repeating: 0, count: query.terms.map(\.count).max() ?? 0)
-        var positions: [Int] = []
-        let score = self.score(query, candidate, skip: skip, scratch: &scratch, positions: { positions += $0 })
+        var offsets: [Int] = []
+        let score = self.score(
+            query, candidate, ignoredUTF16Prefix: ignoredUTF16Prefix, scratch: &scratch,
+            positions: { offsets += $0 })
         guard let score else { return nil }
-        if query.terms.count > 1 { positions = Array(Set(positions)).sorted() }
-        return Match(score: score, positions: positions)
+        if query.terms.count > 1 { offsets = Array(Set(offsets)).sorted() }
+        return Match(score: score, utf16Offsets: offsets)
     }
 
     /// The best `limit` matches, highest score first, shorter text breaking ties. An empty query keeps input order.
@@ -101,25 +96,24 @@ public enum FuzzyMatcher {
         search(query, in: candidates, limit: limit).top
     }
 
-    /// Like `rank`, plus a match count and state for narrowing. When the query extends the previous one, only the
-    /// previous matches (and candidates added since) can still match, so only they are scored. A `scope` limits
-    /// the search to some candidates and ignores a shared leading part of their text.
     public static func search(
         _ query: Query, in candidates: [Candidate], limit: Int, after previous: SearchState? = nil,
         scope: Scope? = nil
     ) -> SearchResult {
-        let skip = scope?.skip ?? 0
+        let ignored = scope?.ignoredUTF16Prefix ?? 0
         let inScope = scope?.indices ?? Array(candidates.indices)
         if query.isEmpty {
-            let top = inScope.prefix(limit).map { Ranked(index: $0, match: Match(score: 0, positions: [])) }
+            let top = inScope.prefix(limit).map { Ranked(index: $0, match: Match(score: 0, utf16Offsets: [])) }
             return SearchResult(
                 top: top, matchCount: inScope.count,
-                state: SearchState(queryText: query.text, skip: skip, matched: .all, candidateCount: candidates.count))
+                state: SearchState(
+                    queryText: query.text, ignoredUTF16Prefix: ignored, matched: .all,
+                    candidateCount: candidates.count))
         }
 
         let scan: [Int]
         if let previous, case .indices(let matched) = previous.matched, query.text.hasPrefix(previous.queryText),
-           previous.skip == skip, previous.candidateCount <= candidates.count {
+           previous.ignoredUTF16Prefix == ignored, previous.candidateCount <= candidates.count {
             let firstAdded = partitioningIndex(inScope.count) { inScope[$0] < previous.candidateCount }
             scan = matched + inScope[firstAdded...]
         } else {
@@ -135,7 +129,8 @@ public enum FuzzyMatcher {
             let start = chunk * chunkSize
             for index in scan[start..<min(start + chunkSize, scan.count)] {
                 let candidate = candidates[index]
-                guard let score = score(query, candidate, skip: skip, scratch: &scratch, positions: nil)
+                guard let score = score(
+                    query, candidate, ignoredUTF16Prefix: ignored, scratch: &scratch, positions: nil)
                 else { continue }
                 result.matched.append(index)
                 result.offer(Scored(score: score, length: candidate.chars.count, index: index), limit: limit)
@@ -153,15 +148,16 @@ public enum FuzzyMatcher {
         }
         best.sort(by: Scored.ranksBefore)
         let top = best.prefix(limit).compactMap { scored in
-            match(query, candidates[scored.index], skip: skip).map { Ranked(index: scored.index, match: $0) }
+            match(query, candidates[scored.index], ignoredUTF16Prefix: ignored)
+                .map { Ranked(index: scored.index, match: $0) }
         }
         return SearchResult(
             top: top, matchCount: matched.count,
             state: SearchState(
-                queryText: query.text, skip: skip, matched: .indices(matched), candidateCount: candidates.count))
+                queryText: query.text, ignoredUTF16Prefix: ignored, matched: .indices(matched),
+                candidateCount: candidates.count))
     }
 
-    /// The first index in `0..<count` where `isBefore` is false, given it holds for a prefix and not after.
     private static func partitioningIndex(_ count: Int, _ isBefore: (Int) -> Bool) -> Int {
         var low = 0, high = count
         while low < high {
@@ -198,14 +194,15 @@ public enum FuzzyMatcher {
     }
 
     private static func score(
-        _ query: Query, _ candidate: Candidate, skip: Int, scratch: inout [Int], positions: (([Int]) -> Void)?
+        _ query: Query, _ candidate: Candidate, ignoredUTF16Prefix: Int, scratch: inout [Int],
+        positions: (([Int]) -> Void)?
     ) -> Int? {
         var total = 0
         for term in query.terms {
-            if candidate.nameStart > skip,
+            if candidate.nameStart > ignoredUTF16Prefix,
                fzfV1Align(term, candidate.chars, from: candidate.nameStart, into: &scratch) {
                 total += score(scratch, term.count, candidate.chars) + filenameBonus
-            } else if fzfV1Align(term, candidate.chars, from: skip, into: &scratch) {
+            } else if fzfV1Align(term, candidate.chars, from: ignoredUTF16Prefix, into: &scratch) {
                 total += score(scratch, term.count, candidate.chars)
                     + (scratch[0] >= candidate.nameStart ? filenameBonus : 0)
             } else {

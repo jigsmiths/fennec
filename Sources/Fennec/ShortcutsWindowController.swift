@@ -17,7 +17,6 @@ final class ShortcutsWindowController: NSWindowController, NSSearchFieldDelegate
         ("Close", ShortcutLabel.text(key: "\u{1B}", modifiers: [])),
     ]
 
-    /// Items AppKit adds to the Edit menu on its own; they aren't Fennec's shortcuts.
     private static let systemActions: Set<Selector> = [
         Selector(("startDictation:")), #selector(NSApplication.orderFrontCharacterPalette(_:)),
     ]

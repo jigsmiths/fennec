@@ -37,6 +37,7 @@ extension NSScrollView {
 @MainActor
 final class FolderViewController: NSViewController {
     var onOpenFolder: ((URL) -> Void)?
+    var onOpenFiles: (([URL]) -> Void)?
     var onSelectionChange: (([FileEntry]) -> Void)?
     var onQuickLook: (() -> Void)?
     var onRename: ((URL, String) -> Void)?
@@ -339,9 +340,8 @@ final class FolderViewController: NSViewController {
             onOpenFolder?(only.url)
             return
         }
-        for entry in entries where !entry.isBrowsable {
-            NSWorkspace.shared.open(entry.url)
-        }
+        let files = entries.filter { !$0.isBrowsable }.map(\.url)
+        if !files.isEmpty { onOpenFiles?(files) }
     }
 
     func renameSelection() {

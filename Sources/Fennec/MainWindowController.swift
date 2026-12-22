@@ -115,6 +115,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     private func configure(_ pane: PaneController) {
         let folder = pane.folder
         folder.onOpenFolder = { [weak pane] url in pane?.navigate(to: url) }
+        folder.onOpenFiles = { [weak self] urls in self?.openOrExpand(urls) }
         folder.onSelectionChange = { [weak self, weak pane] entries in
             guard let self, pane === self.panes.active else { return }
             self.selectionChanged(entries)
@@ -237,14 +238,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
             relativePath = ""
         }
         let finder = FileFinderController(index: index, folder: relativePath)
-        finder.onChoose = { [weak pane] url, isBrowsable, open in
+        finder.onChoose = { [weak self, weak pane] url, isBrowsable, open in
             guard let pane else { return }
             if !open {
                 pane.navigate(to: url.deletingLastPathComponent(), selecting: url)
             } else if isBrowsable {
                 pane.navigate(to: url)
             } else {
-                NSWorkspace.shared.open(url)
+                self?.openOrExpand([url])
             }
         }
         finder.show(over: window)
@@ -391,6 +392,27 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         operations.emptyTrash()
     }
 
+    private func openOrExpand(_ urls: [URL]) {
+        let archives = inTrash ? [] : urls.filter { ArchiveFormat(url: $0) != nil }
+        operations.expand(archives)
+        for url in urls where !archives.contains(url) {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    private var selectedArchives: [URL] {
+        let urls = selectedURLs
+        return urls.allSatisfy { ArchiveFormat(url: $0) != nil } ? urls : []
+    }
+
+    @objc func compress(_ sender: Any?) {
+        operations.compress(selectedURLs)
+    }
+
+    @objc func expandArchives(_ sender: Any?) {
+        operations.expand(selectedArchives)
+    }
+
     @objc func openWith(_ sender: NSMenuItem) {
         guard let app = sender.representedObject as? URL, !selectedURLs.isEmpty else { return }
         NSWorkspace.shared.open(selectedURLs, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
@@ -478,6 +500,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         case #selector(putBack(_:)): return canPutBack
         case #selector(moveToTrash(_:)): return !inTrash && !folder.selectedEntries.isEmpty
         case #selector(newFolder(_:)): return !inTrash
+        case #selector(compress(_:)):
+            let urls = selectedURLs
+            menuItem.title = urls.count == 1 ? "Compress “\(urls[0].lastPathComponent)”"
+                : urls.count > 1 ? "Compress \(urls.count) Items" : "Compress"
+            return !inTrash && !urls.isEmpty
+        case #selector(expandArchives(_:)): return !inTrash && !selectedArchives.isEmpty
         case #selector(recalculateFolderStats(_:)): return !inTrash && !foldersToMeasure.isEmpty
         case #selector(addToSidebar(_:)):
             let pins = foldersToPin

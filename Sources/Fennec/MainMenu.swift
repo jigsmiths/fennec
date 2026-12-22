@@ -25,6 +25,8 @@ enum MainMenu {
             item("Open", #selector(MainWindowController.openSelection(_:)), "o"),
             openWithArrow,
             item("Rename", #selector(MainWindowController.renameSelection(_:))),
+            item("Compress", #selector(MainWindowController.compress(_:))),
+            item("Expand", #selector(MainWindowController.expandArchives(_:))),
             item("Quick Look", #selector(MainWindowController.toggleQuickLook(_:)), "y"),
             item("Get Info", #selector(MainWindowController.getInfo(_:)), "i"),
             item("Recalculate Folder Stats", #selector(MainWindowController.recalculateFolderStats(_:)),
